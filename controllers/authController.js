@@ -138,3 +138,86 @@ exports.resetPassword = async (req, res) => {
     });
   }
 };
+
+
+
+exports.getMe = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id).select
+    ('-passwordResetToken -passwordResetExpires');
+
+    if(!user){
+      return res.status(404).json({
+        status: 'fail',
+        message: 'User not found'
+      });
+    }
+
+    res.status(200).json({
+      status: 'success',
+      data: {
+        user: {
+          _id: user._id,
+          email: user.email,
+          createdAt: user.createdAt,
+          updatedAt: user.updatedAt
+        }
+      }
+    });
+    
+  } catch (error) {
+    res.status(400).json({
+      status: 'fail',
+      message: error.message
+    });
+    
+  }
+}
+
+
+
+exports.updateMyPassword = async (req, res) =>{
+  try {
+    const user = await User.findById(req.user._id).select('+password');
+
+    if(!user){
+      return res.status(404).json({
+        status: 'fail',
+        message: 'User not found'
+      });
+    }
+
+    const {currentPassword, newPassword} = req.body;
+    if(!currentPassword || !newPassword){
+      return res.status(400).json({
+        status: 'fail',
+        message: 'Please provide current and new password'
+      });
+    }
+
+    const isCorrect = await user.correctPassword(currentPassword, user.password);
+    if(!isCorrect){
+      return res.status(400).json({
+        status: 'fail',
+        message: 'Incorrect password'
+      });
+    }
+
+    user.password = newPassword;
+    await user.save();
+
+    const token = signToken(user._id);
+
+    res.status(200).json({
+      status: 'success',
+      token,
+      message: 'Password updated successfully'
+    })
+  } catch (error) {
+    res.status(400).json({
+      status: 'fail',
+      message: error.message
+    });
+    
+  }
+}
